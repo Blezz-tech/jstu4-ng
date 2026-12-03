@@ -42,17 +42,18 @@ export function buildProgramFragment(
   compiled: ProgramListing,
   errorIndices?: ReadonlySet<number>,
   outNodes?: HTMLSpanElement[],
+  doc: Document = document,
 ): DocumentFragment {
-  const fragment = document.createDocumentFragment();
+  const fragment = doc.createDocumentFragment();
   let cursor = 0;
 
   for (let i = 0; i < compiled.ranges.length; i += 1) {
     const range = compiled.ranges[i];
     if (range === undefined) continue;
     if (range.start > cursor) {
-      fragment.appendChild(document.createTextNode(compiled.text.slice(cursor, range.start)));
+      fragment.appendChild(doc.createTextNode(compiled.text.slice(cursor, range.start)));
     }
-    const span = document.createElement('span');
+    const span = doc.createElement('span');
     span.className = errorIndices !== undefined && errorIndices.has(i) ? 'cmd error' : 'cmd';
     span.textContent = compiled.text.slice(range.start, range.end);
     outNodes?.push(span);
@@ -61,14 +62,18 @@ export function buildProgramFragment(
   }
 
   if (cursor < compiled.text.length) {
-    fragment.appendChild(document.createTextNode(compiled.text.slice(cursor)));
+    fragment.appendChild(doc.createTextNode(compiled.text.slice(cursor)));
   }
   return fragment;
 }
 
 /** Render plain program text with one Unicode code point highlighted as erroneous. */
-export function renderProgramWithError(text: string, offset: number): DocumentFragment {
-  const fragment = document.createDocumentFragment();
+export function renderProgramWithError(
+  text: string,
+  offset: number,
+  doc: Document = document,
+): DocumentFragment {
+  const fragment = doc.createDocumentFragment();
   appendParseErrorSlice(fragment, text, 0, text.length, offset);
   return fragment;
 }

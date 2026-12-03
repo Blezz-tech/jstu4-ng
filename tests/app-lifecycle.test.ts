@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountApp } from '../src/app';
+import type { BrowserWindow } from '../src/ui/dom';
 import { debounce } from '../src/ui/dom';
 import { AUTOSAVE_INTERVAL_MS, SNAPSHOTS_STORAGE_KEY } from '../src/ui/history';
 import {
@@ -97,6 +98,109 @@ describe('mountApp lifecycle & shell modules', () => {
     app2.dispose();
     itemDeleteBtn.click();
     expect(deleteDialog.open).toBe(false);
+  });
+
+  it('scopes DOM and mode state to the document passed to mountApp()', () => {
+    const markup = document.body.innerHTML;
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+
+    try {
+      const frameDoc = iframe.contentDocument;
+      const frameWindow = iframe.contentWindow as BrowserWindow | null;
+      if (frameDoc === null || frameWindow === null) {
+        throw new Error('jsdom iframe did not create a browsing context');
+      }
+      frameDoc.body.innerHTML = markup;
+      // Same-origin iframes share localStorage, so install an isolated fake to
+      // prove that the app reads/writes through the frame's `window` object.
+      const values = new Map<string, string>();
+      const frameStorage: Storage = {
+        get length() {
+          return values.size;
+        },
+        clear: () => values.clear(),
+        getItem: (key) => values.get(key) ?? null,
+        key: (index) => [...values.keys()][index] ?? null,
+        removeItem: (key) => {
+          values.delete(key);
+        },
+        setItem: (key, value) => {
+          values.set(key, String(value));
+        },
+      };
+      Object.defineProperty(frameWindow, 'localStorage', {
+        value: frameStorage,
+        configurable: true,
+      });
+      Object.defineProperty(frameWindow, 'matchMedia', {
+        value: (query: string) => window.matchMedia(query),
+        configurable: true,
+      });
+      for (const dialog of frameDoc.querySelectorAll<HTMLDialogElement>('dialog')) {
+        dialog.showModal = () => {
+          dialog.setAttribute('open', '');
+        };
+        dialog.close = () => {
+          dialog.removeAttribute('open');
+          dialog.dispatchEvent(new frameWindow.Event('close'));
+        };
+      }
+
+      delete document.body.dataset.mode;
+      window.localStorage.clear();
+      frameWindow.localStorage.clear();
+
+      const app = mountApp(frameDoc);
+      const programInput = frameDoc.querySelector<HTMLTextAreaElement>('#input-program')!;
+      programInput.value = '0, ,#,0';
+      frameDoc.querySelector<HTMLButtonElement>('#btn-start')!.click();
+
+      expect(frameDoc.body.dataset.mode).toBe('run');
+      expect(document.body.dataset.mode).toBeUndefined();
+      expect(frameStorage.getItem('jstu4:program')).toBe('0, ,#,0');
+      // Persistence must use the frame's storage, not the embedder's.
+      expect(window.localStorage.getItem('jstu4:program')).toBeNull();
+      expect(window.localStorage.getItem(SNAPSHOTS_STORAGE_KEY)).toBeNull();
+
+      // Shell modules must use the frame's window/document as well.
+      frameDoc.querySelector<HTMLButtonElement>('#btn-settings')!.click();
+      expect(frameDoc.querySelector<HTMLElement>('#settings-menu')!.hidden).toBe(false);
+      const initialFrameLang = frameDoc.documentElement.lang;
+      frameDoc.querySelector<HTMLButtonElement>('#btn-lang')!.click();
+      expect(frameDoc.documentElement.lang).not.toBe(initialFrameLang);
+      expect(document.documentElement.lang).toBe('ru');
+
+      frameDoc.querySelector<HTMLButtonElement>('#btn-history')!.click();
+      frameDoc.querySelector<HTMLButtonElement>('#btn-save')!.click();
+      expect(frameDoc.querySelector('#history-list')!.children).toHaveLength(1);
+      expect(frameStorage.getItem(SNAPSHOTS_STORAGE_KEY)).not.toBeNull();
+      expect(window.localStorage.getItem(SNAPSHOTS_STORAGE_KEY)).toBeNull();
+
+      frameDoc.querySelector<HTMLButtonElement>('#btn-help')!.click();
+      expect(frameDoc.querySelector<HTMLDialogElement>('#help-dialog')!.open).toBe(true);
+      frameDoc.querySelector<HTMLButtonElement>('#btn-help-close')!.click();
+      expect(frameDoc.querySelector<HTMLDialogElement>('#help-dialog')!.open).toBe(false);
+
+      frameDoc.querySelector<HTMLButtonElement>('#btn-totu4')!.click();
+      expect(frameDoc.querySelector<HTMLDialogElement>('#tu4-dialog')!.open).toBe(true);
+      frameDoc.querySelector<HTMLButtonElement>('#btn-tu4-close')!.click();
+
+      // Virtualized renderers must also allocate nodes/observers in the frame.
+      frameDoc.querySelector<HTMLButtonElement>('#btn-edit')!.click();
+      programInput.value = `${'// filler\n'.repeat(401)}0, ,#,0`;
+      frameDoc.querySelector<HTMLTextAreaElement>('#input-tape')!.value = 'a'.repeat(501);
+      frameDoc.querySelector<HTMLButtonElement>('#btn-start')!.click();
+      expect(frameDoc.querySelector('.program-virtual')).not.toBeNull();
+      expect(frameDoc.querySelector('.tape-view--virtual')).not.toBeNull();
+      expect(frameDoc.querySelector('.cmd')?.ownerDocument).toBe(frameDoc);
+      expect(frameDoc.querySelector('.cell')?.ownerDocument).toBe(frameDoc);
+      expect(document.querySelector('.program-virtual, .tape-view--virtual')).toBeNull();
+
+      app.dispose();
+    } finally {
+      iframe.remove();
+    }
   });
 
   it('resolveEffectiveTheme resolves explicit and auto themes purely', () => {

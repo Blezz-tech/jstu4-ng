@@ -1,3 +1,4 @@
+import type { BrowserWindow } from './dom';
 import { BASE_STEPS_PER_SECOND, stepIntervalMs } from './speed';
 
 const RAF_THRESHOLD_MS = 20;
@@ -7,6 +8,8 @@ const MAX_BATCH_MS_PER_FRAME = 6;
 export type StepDirection = 'forward' | 'reverse';
 
 export interface AutoRunnerOptions {
+  /** Browsing context used for timers and animation frames. */
+  readonly view?: BrowserWindow;
   readonly getSpeed: () => number;
   readonly getOpsCount: () => number;
   readonly step: (direction: StepDirection, playSound: boolean, render: boolean) => boolean;
@@ -43,6 +46,7 @@ export function computeFrameBatch(
  * (`|speed| > 10×`, flushing DOM once per frame).
  */
 export function createAutoRunner({
+  view = window,
   getSpeed,
   getOpsCount,
   step,
@@ -52,8 +56,17 @@ export function createAutoRunner({
   onModeNotify,
   onRunStateNotify,
 }: AutoRunnerOptions): AutoRunner {
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: number | null = null;
   let raf: number | null = null;
+
+  const requestFrame = (callback: FrameRequestCallback): number =>
+    typeof view.requestAnimationFrame === 'function'
+      ? view.requestAnimationFrame(callback)
+      : requestAnimationFrame(callback);
+  const cancelFrame = (handle: number): void => {
+    if (typeof view.cancelAnimationFrame === 'function') view.cancelAnimationFrame(handle);
+    else cancelAnimationFrame(handle);
+  };
   let running = false;
   let generation = 0;
   let lastStepAt = 0;
@@ -119,10 +132,10 @@ export function createAutoRunner({
             onModeNotify();
             return;
           }
-          raf = requestAnimationFrame(frame);
+          raf = requestFrame(frame);
         };
 
-        raf = requestAnimationFrame(frame);
+        raf = requestFrame(frame);
       } else {
         const tick = (): void => {
           if (gen !== generation) return;
@@ -139,10 +152,10 @@ export function createAutoRunner({
             onModeNotify();
             return;
           }
-          timer = setTimeout(tick, Math.round(stepIntervalMs(getSpeed())));
+          timer = view.setTimeout(tick, Math.round(stepIntervalMs(getSpeed())));
         };
 
-        timer = setTimeout(tick, initialDelayMs ?? Math.round(interval));
+        timer = view.setTimeout(tick, initialDelayMs ?? Math.round(interval));
       }
 
       onModeNotify();
@@ -152,11 +165,11 @@ export function createAutoRunner({
       running = false;
       generation += 1;
       if (timer !== null) {
-        clearTimeout(timer);
+        view.clearTimeout(timer);
         timer = null;
       }
       if (raf !== null) {
-        cancelAnimationFrame(raf);
+        cancelFrame(raf);
         raf = null;
       }
     },

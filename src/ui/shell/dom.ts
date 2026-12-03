@@ -1,3 +1,5 @@
+export { windowFor, type BrowserWindow } from '../dom';
+
 import { mustFind } from '../dom';
 
 export function queryAppDom(root: ParentNode) {
@@ -87,9 +89,9 @@ export function setButtonDisabled(button: HTMLButtonElement, disabled: boolean):
   button.setAttribute('aria-disabled', String(disabled));
 }
 
-export function safeReplaceState(url: string): void {
+export function safeReplaceState(view: Window, url: string): void {
   try {
-    history.replaceState(null, '', url);
+    view.history.replaceState(null, '', url);
   } catch {
     /* browsers may restrict history.replaceState on file:// origins */
   }

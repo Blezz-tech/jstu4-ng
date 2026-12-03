@@ -1,3 +1,5 @@
+import { windowFor } from './dom';
+
 /**
  * Copy text to the system clipboard with a fallback for non-secure origins
  * (such as `file://`) and older browsers.
@@ -8,29 +10,32 @@ export async function copyTextToClipboard(
 ): Promise<boolean> {
   if (text === '') return false;
 
+  const doc = fallbackField?.ownerDocument ?? document;
+  const view = windowFor(doc);
+
   try {
-    await navigator.clipboard.writeText(text);
+    await view.navigator.clipboard.writeText(text);
     return true;
   } catch {
     try {
       if (fallbackField !== undefined) {
         fallbackField.focus();
         fallbackField.select();
-        const copied = document.execCommand('copy');
+        const copied = doc.execCommand('copy');
         const caret = fallbackField.readOnly ? 0 : fallbackField.value.length;
         fallbackField.setSelectionRange(caret, caret);
         return copied;
       }
 
-      const temp = document.createElement('textarea');
+      const temp = doc.createElement('textarea');
       temp.value = text;
       temp.setAttribute('readonly', '');
       temp.style.position = 'fixed';
       temp.style.opacity = '0';
-      document.body.append(temp);
+      doc.body.append(temp);
       try {
         temp.select();
-        return document.execCommand('copy');
+        return doc.execCommand('copy');
       } finally {
         temp.remove();
       }

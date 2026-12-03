@@ -32,24 +32,25 @@ export function appendParseErrorSlice(
   end: number,
   errorOffset: number,
 ): void {
-  const mark = document.createElement('mark');
+  const doc = parent.nodeType === 9 ? (parent as Document) : (parent.ownerDocument ?? document);
+  const mark = doc.createElement('mark');
   mark.className = 'error';
 
   if (errorOffset >= end) {
-    if (end > start) parent.appendChild(document.createTextNode(text.slice(start, end)));
+    if (end > start) parent.appendChild(doc.createTextNode(text.slice(start, end)));
     mark.textContent = ' ';
     parent.appendChild(mark);
     return;
   }
 
   if (errorOffset > start) {
-    parent.appendChild(document.createTextNode(text.slice(start, errorOffset)));
+    parent.appendChild(doc.createTextNode(text.slice(start, errorOffset)));
   }
   const charLen = Math.min(codePointLengthAt(text, errorOffset), end - errorOffset);
   mark.textContent = text.slice(errorOffset, errorOffset + charLen) || ' ';
   parent.appendChild(mark);
   if (errorOffset + charLen < end) {
-    parent.appendChild(document.createTextNode(text.slice(errorOffset + charLen, end)));
+    parent.appendChild(doc.createTextNode(text.slice(errorOffset + charLen, end)));
   }
 }
 

@@ -1,6 +1,6 @@
 import type { I18n } from '../../i18n';
 import type { AppController } from '../controller';
-import { debounce, type DebouncedFn } from '../dom';
+import { debounce, windowFor, type DebouncedFn } from '../dom';
 import {
   createAutosaveTracker,
   createSnapshotStore,
@@ -57,6 +57,8 @@ export function bindHistoryPanel({
   onConfirmDeleteSettingChanged,
   signal,
 }: HistoryPanelOptions): HistoryPanel {
+  const doc = dom.historyPanel.ownerDocument;
+  const view = windowFor(doc);
   const initial = settings.get();
   let namedOnly = initial.namedOnly ?? false;
   let confirmSnapshotDelete = initial.confirmSnapshotDelete ?? true;
@@ -96,10 +98,15 @@ export function bindHistoryPanel({
     dom.historyEmpty.textContent = i18n.t(namedOnly ? 'history.emptyNamed' : 'history.emptyAll');
     dom.historyList.replaceChildren(
       ...visible.map((s) =>
-        renderSnapshotItem(s, i18n, {
-          isActive: activeSnapshotId === s.id,
-          isEditing: editingSnapshotId === s.id,
-        }),
+        renderSnapshotItem(
+          s,
+          i18n,
+          {
+            isActive: activeSnapshotId === s.id,
+            isEditing: editingSnapshotId === s.id,
+          },
+          doc,
+        ),
       ),
     );
 
@@ -146,7 +153,7 @@ export function bindHistoryPanel({
     lastCleanSaveStatus = { kind: 'idle' };
     syncSaveStatus();
     render();
-    if (isNarrowViewport()) onCloseHistoryDrawer();
+    if (isNarrowViewport(view)) onCloseHistoryDrawer();
   };
 
   const createManualSnapshot = (): void => {
@@ -184,6 +191,7 @@ export function bindHistoryPanel({
   });
 
   const snapshots = createSnapshotStore({
+    view,
     onPersistError: () => notifications.show('warning', (t) => t.t('log.snapshotQuotaExceeded')),
   });
   snapshots.subscribe((source) => {
@@ -197,6 +205,7 @@ export function bindHistoryPanel({
 
   const autosave = createAutosaveTracker({
     store: snapshots,
+    view,
     readState: () => ({ program: dom.programInput.value, tape: dom.tapeInput.value }),
     onAutosave: (created) => {
       activeSnapshotId = created.id;
@@ -207,8 +216,8 @@ export function bindHistoryPanel({
     onDirtyChange: syncSaveStatus,
   });
 
-  const persistProgram = debounce((text: string) => saveProgram(text), 400);
-  const persistTape = debounce((text: string) => saveTape(text), 400);
+  const persistProgram = debounce((text: string) => saveProgram(text, view), 400, view);
+  const persistTape = debounce((text: string) => saveTape(text, view), 400, view);
 
   listen(dom.saveButton, 'click', createManualSnapshot, signal);
   listen(
@@ -247,7 +256,7 @@ export function bindHistoryPanel({
     'click',
     (event) => {
       const target = event.target;
-      if (!(target instanceof Element)) return;
+      if (!(target instanceof view.Element)) return;
 
       if (target.closest('.snapshot-action--cancel') !== null) {
         editingSnapshotId = null;
@@ -279,7 +288,10 @@ export function bindHistoryPanel({
     'submit',
     (event) => {
       const form = event.target;
-      if (!(form instanceof HTMLFormElement) || !form.classList.contains('snapshot-item__edit')) {
+      if (
+        !(form instanceof view.HTMLFormElement) ||
+        !form.classList.contains('snapshot-item__edit')
+      ) {
         return;
       }
       event.preventDefault();
@@ -299,7 +311,7 @@ export function bindHistoryPanel({
     (event) => {
       if (
         event.key === 'Escape' &&
-        event.target instanceof HTMLInputElement &&
+        event.target instanceof view.HTMLInputElement &&
         event.target.classList.contains('snapshot-item__input')
       ) {
         event.preventDefault();
@@ -312,12 +324,12 @@ export function bindHistoryPanel({
   );
 
   const handleTabClosing = (): void => {
-    saveProgram(dom.programInput.value);
-    saveTape(dom.tapeInput.value);
+    saveProgram(dom.programInput.value, view);
+    saveTape(dom.tapeInput.value, view);
     autosave.flush();
   };
-  listen(window, 'beforeunload', handleTabClosing, signal);
-  listen(window, 'pagehide', handleTabClosing, signal);
+  listen(view, 'beforeunload', handleTabClosing, signal);
+  listen(view, 'pagehide', handleTabClosing, signal);
 
   return {
     get isDeleteDialogOpen(): boolean {

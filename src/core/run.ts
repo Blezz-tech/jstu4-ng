@@ -37,7 +37,8 @@ export interface MachineRunOptions {
   /**
    * Maximum number of steps retained in the undo ring buffer (default:
    * {@link DEFAULT_MAX_HISTORY}). Bounds memory usage during infinite loops
-   * while preserving O(1) `step()` and `stepBack()`.
+   * while preserving O(1) `step()` and `stepBack()`. Non-finite values fall
+   * back to the default instead of disabling the memory bound.
    */
   readonly maxHistory?: number;
 }

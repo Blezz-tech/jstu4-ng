@@ -11,10 +11,11 @@ import type { PlainMessageKey } from './types';
  * - Also keeps `<html lang dir>` and `document.title` synchronized.
  */
 function applyDomI18n(root: Document | Element, i18n: I18n): void {
-  if (root instanceof Document) {
-    root.documentElement.lang = i18n.locale;
-    root.documentElement.dir = i18n.meta.dir;
-    root.title = i18n.t('app.title');
+  if (root.nodeType === 9) {
+    const doc = root as Document;
+    doc.documentElement.lang = i18n.locale;
+    doc.documentElement.dir = i18n.meta.dir;
+    doc.title = i18n.t('app.title');
   }
 
   for (const node of root.querySelectorAll<HTMLElement>('[data-i18n]')) {

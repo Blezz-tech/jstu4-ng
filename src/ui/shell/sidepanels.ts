@@ -1,11 +1,11 @@
 import type { LogKind } from '../notifications';
-import { listen, type AppDom } from './dom';
+import { listen, windowFor, type AppDom, type BrowserWindow } from './dom';
 import type { SettingsStore } from './settings-store';
 
 export const NARROW_VIEWPORT_PX = 900;
 
-export function isNarrowViewport(): boolean {
-  return window.innerWidth < NARROW_VIEWPORT_PX;
+export function isNarrowViewport(view: BrowserWindow = window): boolean {
+  return view.innerWidth < NARROW_VIEWPORT_PX;
 }
 
 export interface SidePanelsOptions {
@@ -36,9 +36,10 @@ export function bindSidePanels({
   onLayoutChange,
   signal,
 }: SidePanelsOptions): SidePanels {
+  const view = windowFor(dom.appShell.ownerDocument);
   const initial = settings.get();
   const openState: Record<DrawerKey, boolean> = {
-    sidepanel: initial.sidepanelOpen ?? !isNarrowViewport(),
+    sidepanel: initial.sidepanelOpen ?? !isNarrowViewport(view),
     history: initial.historyOpen ?? false,
   };
   let latestLogKind: LogKind | null = null;
@@ -66,7 +67,7 @@ export function bindSidePanels({
   const setDrawerOpen = (key: DrawerKey, open: boolean, persist: boolean): void => {
     const other: DrawerKey = key === 'history' ? 'sidepanel' : 'history';
     openState[key] = open;
-    if (open && isNarrowViewport() && openState[other]) {
+    if (open && isNarrowViewport(view) && openState[other]) {
       setDrawerOpen(other, false, false);
     }
 
@@ -74,7 +75,7 @@ export function bindSidePanels({
     dom.appShell.dataset[key] = open ? 'open' : 'closed';
     panel.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
-    backdrop.hidden = !(open && isNarrowViewport());
+    backdrop.hidden = !(open && isNarrowViewport(view));
     if (key === 'sidepanel') syncSidepanelBadge();
     if (persist) {
       settings.update(key === 'history' ? { historyOpen: open } : { sidepanelOpen: open });
@@ -86,10 +87,10 @@ export function bindSidePanels({
   setDrawerOpen('history', openState.history, false);
 
   listen(
-    window,
+    view,
     'resize',
     () => {
-      const narrow = isNarrowViewport();
+      const narrow = isNarrowViewport(view);
       if (narrow && openState.history && openState.sidepanel) {
         setDrawerOpen('history', false, false);
       }

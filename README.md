@@ -44,7 +44,7 @@
 - **Быстрое ядро на `TypedArray`-байткоде.** Компиляция в плоские таблицы переходов, zero-copy `O(k)` обновления ленты, SoA кольцевой буфер истории до **100 000 шагов** с полноценным обратным ходом (`←` и отрицательной скоростью), оконная виртуализация для больших лент (`> 500` ячеек) и программ (`> 400` строк / `> 800` команд).
 - **Удобная отладка и контроль версий.** Встроенная левая панель снимков (ручное сохранение `Ctrl+S`, автоснимки раз в 5 минут и при закрытии вкладки, переименование, фильтр именованных, восстановление), правая панель уведомлений/статистики/подсказок и двусторонний регулятор скорости (по умолчанию `-15×…25×`, настраивается в пределах `-1000×…1000×`).
 - **Двуязычность, темы и доступность.** Мгновенное переключение **RU / EN** (ICU-форматтер на нативном `Intl`, deep-link `?lang=en` / `?lang=ru` и `#help`), авто/светлая/тёмная темы (WCAG AA), клавиатурная навигация, `aria-live`, адаптивная мобильная вёрстка и стиль для печати.
-- **Инженерная дисциплина.** TypeScript `strict` (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), **201 юнит/DOM-тест** (Vitest) + **31 E2E-сценарий** в реальном Chromium (Playwright), ESLint 10 + Prettier, **SemVer 2.0.0** и **Conventional Commits 1.0.0** в CI.
+- **Инженерная дисциплина.** TypeScript `strict` (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), **204 юнит/DOM-теста** (Vitest) + **31 E2E-сценарий** в реальном Chromium (Playwright), ESLint 10 + Prettier, **SemVer 2.0.0** и **Conventional Commits 1.0.0** в CI.
 
 ## Возможности
 
@@ -146,7 +146,7 @@ npm run dev        # http://localhost:5173
 | `npm run build`        | Алиас `build:prod`: `tsc --noEmit` + production-сборка в `dist/` (3 файла, без `.js.map`) |
 | `npm run build:dev`    | Development-сборка в `dist/` без минификации и с source maps (`.js.map`)                  |
 | `npm run preview`      | Локальный предпросмотр собранного `dist/` (`http://localhost:4173`)                       |
-| `npm run test`         | Запуск 201 юнит/DOM-теста (Vitest, 21 набор)                                              |
+| `npm run test`         | Запуск 204 юнит/DOM-теста (Vitest, 21 набор)                                              |
 | `npm run test:watch`   | Vitest в watch-режиме                                                                     |
 | `npm run test:e2e`     | 31 сквозной E2E-тест в реальном Chromium (Playwright)                                     |
 | `npm run shots`        | Генерация всех 10 скриншотов (`e2e/visual.spec.ts` → `screenshots/*.png`)                 |
@@ -229,7 +229,7 @@ src/
   app.ts, main.ts             корень композиции mountApp() с полным dispose()
 scripts/
   check-conventional-commits.js     валидатор Conventional Commits 1.0.0 (без зависимостей)
-tests/                        Vitest: 21 набор (201 юнит/DOM-тест) + tests/helpers/
+tests/                        Vitest: 21 набор (204 юнит/DOM-теста) + tests/helpers/
 e2e/                          Playwright: app.spec.ts (31 сценарий) + visual.spec.ts (10 скриншотов)
 screenshots/                  актуальные PNG-скриншоты интерфейса
 public/index.html             единственная HTML-точка входа для Vite

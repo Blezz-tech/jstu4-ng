@@ -1,4 +1,5 @@
 import { isLang, type Lang } from '../i18n';
+import type { BrowserWindow } from './dom';
 import {
   clampMaxSpeed,
   clampMinSpeed,
@@ -115,25 +116,25 @@ export function parseLegacySettings(raw: LegacyRawSettings): AppSettings {
  * `localStorage` wrapper that never throws: private mode, disabled storage and
  * quota errors all degrade to an in-memory no-op.
  */
-function read(key: string): string | null {
+function read(view: BrowserWindow, key: string): string | null {
   try {
-    return window.localStorage.getItem(key);
+    return view.localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-function write(key: string, value: string | null): void {
+function write(view: BrowserWindow, key: string, value: string | null): void {
   try {
-    if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, value);
+    if (value === null) view.localStorage.removeItem(key);
+    else view.localStorage.setItem(key, value);
   } catch {
     /* storage is unavailable — ignore */
   }
 }
 
-export function loadSettings(): AppSettings {
-  const raw = read(KEYS.settings);
+export function loadSettings(view: BrowserWindow = window): AppSettings {
+  const raw = read(view, KEYS.settings);
   if (raw !== null) {
     try {
       const parsed = parseSettings(JSON.parse(raw));
@@ -144,28 +145,28 @@ export function loadSettings(): AppSettings {
   }
 
   return parseLegacySettings({
-    lang: read(KEYS.legacyLang),
-    theme: read(KEYS.legacyTheme),
-    sound: read(KEYS.legacySound),
+    lang: read(view, KEYS.legacyLang),
+    theme: read(view, KEYS.legacyTheme),
+    sound: read(view, KEYS.legacySound),
   });
 }
 
-export function saveSettings(settings: AppSettings): void {
-  write(KEYS.settings, JSON.stringify(settings));
+export function saveSettings(settings: AppSettings, view: BrowserWindow = window): void {
+  write(view, KEYS.settings, JSON.stringify(settings));
 }
 
-export function loadState(): SavedState {
+export function loadState(view: BrowserWindow = window): SavedState {
   return {
-    program: read(KEYS.program),
-    tape: read(KEYS.tape),
-    settings: loadSettings(),
+    program: read(view, KEYS.program),
+    tape: read(view, KEYS.tape),
+    settings: loadSettings(view),
   };
 }
 
-export function saveProgram(text: string): void {
-  write(KEYS.program, text === '' ? null : text);
+export function saveProgram(text: string, view: BrowserWindow = window): void {
+  write(view, KEYS.program, text === '' ? null : text);
 }
 
-export function saveTape(text: string): void {
-  write(KEYS.tape, text === '' ? null : text);
+export function saveTape(text: string, view: BrowserWindow = window): void {
+  write(view, KEYS.tape, text === '' ? null : text);
 }

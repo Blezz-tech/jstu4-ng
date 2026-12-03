@@ -1,5 +1,5 @@
 import type { TapeSource } from '../../core/run';
-import { el } from '../dom';
+import { elIn } from '../dom';
 import {
   computeScrollToIndex,
   computeWindowRange,
@@ -20,7 +20,10 @@ function readTapeSymbol(cells: TapeInput, index: number): string {
 }
 
 function formatTapeCell(symbol: string): string {
-  return symbol === ' ' ? '\u00a0' : symbol;
+  if (symbol === ' ') return '\u00a0';
+  // A literal tab collapses in HTML; show the conventional visible glyph instead.
+  if (symbol === '\t') return '\u2409';
+  return symbol;
 }
 
 /** Switch from direct DOM rendering to windowed virtualization above this many tape cells. */
@@ -62,6 +65,10 @@ export class TapeRenderer {
   private lastLength = 0;
   private lastScrollLeft = 0;
 
+  private get doc(): Document {
+    return this.host !== null ? this.host.ownerDocument : document;
+  }
+
   /** Whether the renderer is currently using windowed virtualization (`length > threshold`). */
   get isVirtualized(): boolean {
     return this.virtualized;
@@ -79,7 +86,11 @@ export class TapeRenderer {
 
   mount(host: HTMLElement, cells: TapeInput, position: number | null, label: string): void {
     this.clear();
-    const container = el('div', { class: 'tape-view', role: 'img', 'aria-label': label });
+    const container = elIn(host.ownerDocument, 'div', {
+      class: 'tape-view',
+      role: 'img',
+      'aria-label': label,
+    });
     this.host = host;
     this.container = container;
     this.update(cells, position, label, null);
@@ -214,7 +225,7 @@ export class TapeRenderer {
     if (addedCount === 1) {
       container.appendChild(this.createCell(readTapeSymbol(cells, existingCount)));
     } else if (addedCount > 1) {
-      const fragment = document.createDocumentFragment();
+      const fragment = this.doc.createDocumentFragment();
       for (let i = existingCount; i < targetLength; i += 1) {
         fragment.appendChild(this.createCell(readTapeSymbol(cells, i)));
       }
@@ -240,8 +251,14 @@ export class TapeRenderer {
     this.windowStart = 0;
     this.windowEnd = 0;
 
-    const leftSpacer = el('span', { class: 'tape-view__spacer', 'aria-hidden': 'true' });
-    const rightSpacer = el('span', { class: 'tape-view__spacer', 'aria-hidden': 'true' });
+    const leftSpacer = elIn(this.doc, 'span', {
+      class: 'tape-view__spacer',
+      'aria-hidden': 'true',
+    });
+    const rightSpacer = elIn(this.doc, 'span', {
+      class: 'tape-view__spacer',
+      'aria-hidden': 'true',
+    });
     this.spacers = createSpacerPair(leftSpacer, rightSpacer, 'width');
 
     container.classList.add('tape-view--virtual');
@@ -385,7 +402,7 @@ export class TapeRenderer {
           this.createCell(readTapeSymbol(this.lastCells, nextStart + this.cells.length)),
         );
       } else {
-        const fragment = document.createDocumentFragment();
+        const fragment = this.doc.createDocumentFragment();
         for (let j = this.cells.length; j < nextLen; j += 1) {
           fragment.appendChild(this.createCell(readTapeSymbol(this.lastCells, nextStart + j)));
         }
@@ -464,7 +481,7 @@ export class TapeRenderer {
   }
 
   private createCell(sym: string): HTMLSpanElement {
-    const cell = document.createElement('span');
+    const cell = this.doc.createElement('span');
     cell.className = 'cell';
     cell.textContent = formatTapeCell(sym);
     this.cells.push(cell);

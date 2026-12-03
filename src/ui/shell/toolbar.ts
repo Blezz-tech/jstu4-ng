@@ -1,7 +1,7 @@
 import type { I18n } from '../../i18n';
 import type { StepSound } from '../audio';
 import type { AppController, RunControlState, UIMode } from '../controller';
-import { listen, setButtonDisabled, type AppDom } from './dom';
+import { listen, setButtonDisabled, windowFor, type AppDom } from './dom';
 import type { SettingsStore } from './settings-store';
 
 export interface ToolbarViewOptions {
@@ -37,12 +37,14 @@ export function bindToolbar({
   onSpeedChanged,
   signal,
 }: ToolbarViewOptions): ToolbarView {
+  const view = windowFor(doc);
   let activeHintTarget: HTMLElement | null = null;
   let overflowRaf: number | null = null;
 
   /** Keep the side-panel hint card in sync with the hovered/focused visible control. */
   const syncHint = (): void => {
-    const isDisabled = activeHintTarget instanceof HTMLButtonElement && activeHintTarget.disabled;
+    const isDisabled =
+      activeHintTarget instanceof view.HTMLButtonElement && activeHintTarget.disabled;
     if (activeHintTarget === null || isDisabled || activeHintTarget.offsetParent === null) {
       activeHintTarget = null;
       dom.hint.textContent = '';
@@ -53,14 +55,15 @@ export function bindToolbar({
 
   /** Show the bottom scroll fade only when the listing actually overflows below. */
   const syncProgramOverflow = (): void => {
-    const view = dom.programView;
-    const hasMoreBelow = view.scrollHeight - view.scrollTop - view.clientHeight > 4;
+    const programView = dom.programView;
+    const hasMoreBelow =
+      programView.scrollHeight - programView.scrollTop - programView.clientHeight > 4;
     dom.programStack.dataset.overflowBottom = String(hasMoreBelow);
   };
 
   const scheduleProgramOverflow = (): void => {
-    if (overflowRaf !== null) cancelAnimationFrame(overflowRaf);
-    overflowRaf = requestAnimationFrame(() => {
+    if (overflowRaf !== null) view.cancelAnimationFrame(overflowRaf);
+    overflowRaf = view.requestAnimationFrame(() => {
       overflowRaf = null;
       syncProgramOverflow();
     });
@@ -118,8 +121,8 @@ export function bindToolbar({
   listen(dom.restartButton, 'click', () => controller.restart(), signal);
 
   listen(dom.speedInput, 'pointerdown', () => controller.beginSpeedDrag(), signal);
-  listen(window, 'pointerup', () => controller.endSpeedDrag(), signal);
-  listen(window, 'pointercancel', () => controller.endSpeedDrag(), signal);
+  listen(view, 'pointerup', () => controller.endSpeedDrag(), signal);
+  listen(view, 'pointercancel', () => controller.endSpeedDrag(), signal);
   listen(dom.speedInput, 'change', () => controller.endSpeedDrag(), signal);
   listen(
     dom.speedInput,
@@ -139,7 +142,7 @@ export function bindToolbar({
   listen(dom.toTu4Button, 'click', () => controller.toTu4(), signal);
 
   listen(dom.programView, 'scroll', syncProgramOverflow, signal);
-  listen(window, 'resize', syncProgramOverflow, signal);
+  listen(view, 'resize', syncProgramOverflow, signal);
 
   // Hint card in the side panel: show the hint of the hovered/focused toolbar control.
   const hintTargets = Array.from(
@@ -164,7 +167,7 @@ export function bindToolbar({
     'abort',
     () => {
       if (overflowRaf !== null) {
-        cancelAnimationFrame(overflowRaf);
+        view.cancelAnimationFrame(overflowRaf);
         overflowRaf = null;
       }
     },

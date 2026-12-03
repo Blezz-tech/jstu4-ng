@@ -33,11 +33,9 @@ export class UndoHistory {
 
   constructor(maxHistory?: number) {
     const raw = maxHistory ?? DEFAULT_MAX_HISTORY;
-    this.limit = Number.isFinite(raw)
-      ? Math.max(0, Math.floor(raw))
-      : raw === Number.POSITIVE_INFINITY
-        ? Number.POSITIVE_INFINITY
-        : DEFAULT_MAX_HISTORY;
+    // Non-finite values (including `Infinity`) fall back to the bounded default:
+    // an unbounded history would silently defeat the memory guarantee.
+    this.limit = Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : DEFAULT_MAX_HISTORY;
   }
 
   get size(): number {
