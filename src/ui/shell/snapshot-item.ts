@@ -1,5 +1,5 @@
 import type { I18n } from '../../i18n';
-import { el, svgIcon } from '../dom';
+import { elIn, svgIconIn } from '../dom';
 import { formatSnapshotTimestamp, getSnapshotDisplayName, type ProgramSnapshot } from '../history';
 
 const ICON_RENAME = ['M12 20h9', 'M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5Z'];
@@ -31,15 +31,17 @@ export function countProgramLines(program: string): number {
 }
 
 function actionButton(
+  doc: Document,
   className: string,
   label: string,
   iconPaths: readonly string[],
   type: 'button' | 'submit' = 'button',
 ): HTMLButtonElement {
-  return el(
+  return elIn(
+    doc,
     'button',
     { class: className, type, title: label, 'aria-label': label },
-    svgIcon(iconPaths),
+    svgIconIn(doc, iconPaths),
   );
 }
 
@@ -53,65 +55,84 @@ export function renderSnapshotItem(
   snapshot: ProgramSnapshot,
   i18n: I18n,
   state: SnapshotItemViewState,
+  doc: Document = document,
 ): HTMLLIElement {
   const isNamed = snapshot.customName !== null;
-  const li = el('li', {
+  const li = elIn(doc, 'li', {
     class: 'snapshot-item',
     'data-snapshot-id': snapshot.id,
     'data-kind': snapshot.kind,
     'data-named': String(isNamed),
     'data-active': String(state.isActive),
   });
-  const node = el('span', { class: 'snapshot-item__node', 'aria-hidden': 'true' });
+  const node = elIn(doc, 'span', { class: 'snapshot-item__node', 'aria-hidden': 'true' });
 
   if (state.isEditing) {
     const placeholder = i18n.t('history.renamePlaceholder');
-    const input = el('input', {
+    const input = elIn(doc, 'input', {
       class: 'snapshot-item__input',
       type: 'text',
       placeholder,
       'aria-label': placeholder,
     });
     input.value = snapshot.customName ?? '';
-    const form = el(
+    const form = elIn(
+      doc,
       'form',
       { class: 'snapshot-item__edit' },
       input,
-      actionButton('snapshot-action', i18n.t('history.renameSave'), ICON_CHECK, 'submit'),
+      actionButton(doc, 'snapshot-action', i18n.t('history.renameSave'), ICON_CHECK, 'submit'),
       actionButton(
+        doc,
         'snapshot-action snapshot-action--cancel',
         i18n.t('history.renameCancel'),
         ICON_CANCEL,
       ),
     );
-    li.append(node, el('div', { class: 'snapshot-item__main' }, form));
+    li.append(node, elIn(doc, 'div', { class: 'snapshot-item__main' }, form));
     return li;
   }
 
   const lineText = i18n.t('history.linesCount', {
     count: countProgramLines(snapshot.program),
   });
-  const meta = el(
+  const meta = elIn(
+    doc,
     'span',
     { class: 'snapshot-item__meta' },
     ...(isNamed
-      ? [el('span', {}, formatSnapshotTimestamp(snapshot.createdAt)), el('span', {}, '·')]
+      ? [
+          elIn(doc, 'span', {}, formatSnapshotTimestamp(snapshot.createdAt)),
+          elIn(doc, 'span', {}, '·'),
+        ]
       : []),
-    el('span', {}, lineText),
+    elIn(doc, 'span', {}, lineText),
   );
-  const loadBtn = el(
+  const loadBtn = elIn(
+    doc,
     'button',
     { class: 'snapshot-item__load', type: 'button', title: i18n.t('history.restore') },
-    el('span', { class: 'snapshot-item__title' }, getSnapshotDisplayName(snapshot, i18n)),
+    elIn(doc, 'span', { class: 'snapshot-item__title' }, getSnapshotDisplayName(snapshot, i18n)),
     meta,
   );
-  const actions = el(
+  const actions = elIn(
+    doc,
     'div',
     { class: 'snapshot-item__actions' },
-    actionButton('snapshot-action snapshot-action--rename', i18n.t('history.rename'), ICON_RENAME),
-    actionButton('snapshot-action snapshot-action--delete', i18n.t('history.delete'), ICON_DELETE),
+    actionButton(
+      doc,
+      'snapshot-action snapshot-action--rename',
+      i18n.t('history.rename'),
+      ICON_RENAME,
+    ),
+    actionButton(
+      doc,
+      'snapshot-action snapshot-action--delete',
+      i18n.t('history.delete'),
+      ICON_DELETE,
+    ),
   );
 
-  li.append(node, el('div', { class: 'snapshot-item__main' }, loadBtn), actions);
+  li.append(node, elIn(doc, 'div', { class: 'snapshot-item__main' }, loadBtn), actions);
   return li;
 }

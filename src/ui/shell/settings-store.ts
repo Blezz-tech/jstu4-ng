@@ -1,3 +1,4 @@
+import { windowFor, type BrowserWindow } from '../dom';
 import { saveSettings, type AppSettings, type Theme } from '../storage';
 
 export interface SettingsStore {
@@ -27,7 +28,10 @@ export function resolveEffectiveTheme(choice: Theme, prefersDark: boolean): 'lig
  * In-memory reactive store for persisted `AppSettings`.
  * Keeps mutations centralized and notifies subscribers when settings change.
  */
-export function createSettingsStore(initial: AppSettings): SettingsStore {
+export function createSettingsStore(
+  initial: AppSettings,
+  view: BrowserWindow = window,
+): SettingsStore {
   let current = initial;
   const listeners = new Set<(settings: AppSettings) => void>();
 
@@ -35,7 +39,7 @@ export function createSettingsStore(initial: AppSettings): SettingsStore {
     get: () => current,
     update(patch) {
       current = { ...current, ...patch };
-      saveSettings(current);
+      saveSettings(current, view);
       for (const listener of listeners) listener(current);
       return current;
     },
@@ -53,7 +57,8 @@ export function createSettingsStore(initial: AppSettings): SettingsStore {
  * changes with the active `SettingsStore`.
  */
 export function bindTheme({ root, themeButtons, store }: ThemeBindingOptions): ThemeController {
-  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const view = windowFor(root.ownerDocument);
+  const mediaQuery = view.matchMedia('(prefers-color-scheme: dark)');
 
   const apply = (): void => {
     const theme = store.get().theme;

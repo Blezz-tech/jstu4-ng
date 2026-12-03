@@ -36,6 +36,15 @@ describe('TapeRenderer (zero-copy incremental updates)', () => {
     expect(cells[3]?.getAttribute('aria-current')).toBe('true');
   });
 
+  it('renders tab symbols as a visible glyph instead of collapsed whitespace', () => {
+    const host = document.createElement('div');
+    const renderer = new TapeRenderer();
+
+    renderer.mount(host, ['\t', ' '], 0, 'Tape');
+
+    expect(readCells(host)).toEqual(['\u2409', '\u00a0']);
+  });
+
   it('updates only dirty indices in O(k) while preserving untouched cell DOM nodes', () => {
     const host = document.createElement('div');
     const renderer = new TapeRenderer();

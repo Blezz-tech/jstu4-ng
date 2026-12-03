@@ -1,3 +1,5 @@
+import { windowFor } from '../dom';
+
 /** Shared window math, padding-aware scroll targeting, and observer lifecycle
  *  for both `TapeRenderer` (horizontal) and `ProgramRenderer` (vertical). */
 
@@ -16,10 +18,9 @@ export const ZERO_PADDING: HostPadding = { start: 0, end: 0 };
 
 /** Measure CSS padding along an axis (`x` = left/right, `y` = top/bottom). */
 export function measureHostPadding(host: HTMLElement, axis: 'x' | 'y'): HostPadding {
-  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
-    return ZERO_PADDING;
-  }
-  const style = window.getComputedStyle(host);
+  const view = windowFor(host.ownerDocument);
+  if (typeof view.getComputedStyle !== 'function') return ZERO_PADDING;
+  const style = view.getComputedStyle(host);
   const start = Number.parseFloat(axis === 'x' ? style.paddingLeft : style.paddingTop);
   const end = Number.parseFloat(axis === 'x' ? style.paddingRight : style.paddingBottom);
   return {
@@ -137,8 +138,11 @@ export function createVirtualHostObserver(): VirtualHostObserver {
       host = nextHost;
       scrollFn = onScroll;
       nextHost.addEventListener('scroll', onScroll, { passive: true });
-      if (typeof ResizeObserver !== 'undefined') {
-        resizeObserver = new ResizeObserver(onResize);
+      const view = windowFor(nextHost.ownerDocument);
+      const ResizeObserverCtor =
+        view.ResizeObserver ?? (typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined);
+      if (ResizeObserverCtor !== undefined) {
+        resizeObserver = new ResizeObserverCtor(onResize);
         resizeObserver.observe(nextHost);
       }
     },

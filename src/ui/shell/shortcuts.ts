@@ -1,7 +1,7 @@
 import { assertNever } from '../../core/result';
 import type { StepSound } from '../audio';
 import type { AppController, UIMode } from '../controller';
-import { listen, type AppDom } from './dom';
+import { listen, windowFor, type AppDom } from './dom';
 import { isNarrowViewport } from './sidepanels';
 
 export interface GlobalShortcutContext {
@@ -112,6 +112,7 @@ export interface ShortcutsOptions {
  */
 export function bindShortcuts(options: ShortcutsOptions): void {
   const { doc, dom, controller, sound, signal } = options;
+  const view = windowFor(doc);
 
   listen(
     dom.tapeInput,
@@ -158,7 +159,7 @@ export function bindShortcuts(options: ShortcutsOptions): void {
     dom.programView,
     'click',
     () => {
-      if (window.getSelection()?.toString()) return;
+      if (view.getSelection()?.toString()) return;
       controller.backToEdit('program');
     },
     signal,
@@ -167,7 +168,7 @@ export function bindShortcuts(options: ShortcutsOptions): void {
     dom.tapeView,
     'click',
     () => {
-      if (window.getSelection()?.toString()) return;
+      if (view.getSelection()?.toString()) return;
       controller.backToEdit('tape');
     },
     signal,
@@ -181,15 +182,15 @@ export function bindShortcuts(options: ShortcutsOptions): void {
 
       const target = event.target;
       const inEditable =
-        (target instanceof HTMLInputElement && target.type !== 'range') ||
-        target instanceof HTMLTextAreaElement ||
-        (target instanceof HTMLElement && target.isContentEditable);
+        (target instanceof view.HTMLInputElement && target.type !== 'range') ||
+        target instanceof view.HTMLTextAreaElement ||
+        (target instanceof view.HTMLElement && target.isContentEditable);
 
       // Enter and Space are the activation keys of buttons and links: the global
       // shortcuts must not hijack them (e.g. pressing Enter on a focused button
       // must click that button, not start the machine).
       const inControl =
-        target instanceof Element &&
+        target instanceof view.Element &&
         target.closest('button, a, [role="button"], select, summary') !== null;
 
       const action = resolveGlobalShortcut({
@@ -200,7 +201,7 @@ export function bindShortcuts(options: ShortcutsOptions): void {
         ctrlOrMeta: event.ctrlKey || event.metaKey,
         inEditable,
         inControl,
-        isNarrowViewport: isNarrowViewport(),
+        isNarrowViewport: isNarrowViewport(view),
         mode: controller.currentMode,
         isBlockingDialogOpen: options.isBlockingDialogOpen(),
         isHelpOpen: options.isHelpOpen(),

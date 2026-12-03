@@ -1,6 +1,7 @@
 import { TM_VERSION } from './core/version';
 import { bindDomI18n, createI18n, detectLang } from './i18n';
 import { createStepSound } from './ui/audio';
+import { windowFor } from './ui/dom';
 import { createAppController } from './ui/controller';
 import { createNotificationLog } from './ui/notifications';
 import { createHelpDialog, createTu4Dialog } from './ui/shell/dialogs';
@@ -21,18 +22,28 @@ export interface MountedApp {
 /**
  * Mount the full Turing machine emulator UI onto `doc` and return a handle
  * with a clean `dispose()` lifecycle.
+ *
+ * The document's own browsing context (`doc.defaultView`) supplies storage,
+ * location, timers, observers, and global listeners, so mounting into an
+ * iframe does not mutate the embedder's document or state. Documents without
+ * a browsing context fall back to the ambient `window` (see `windowFor`).
  */
 export function mountApp(doc: Document = document): MountedApp {
-  const saved = loadState();
-  const settings = createSettingsStore(saved.settings);
+  const view = windowFor(doc);
+  const saved = loadState(view);
+  const settings = createSettingsStore(saved.settings, view);
   const i18n = createI18n(
-    detectLang(location.search, settings.get().lang, navigator.languages ?? [navigator.language]),
+    detectLang(
+      view.location.search,
+      settings.get().lang,
+      view.navigator.languages ?? [view.navigator.language],
+    ),
   );
 
   const dom = queryAppDom(doc);
   dom.version.textContent = `v${TM_VERSION}`;
 
-  const abortController = new AbortController();
+  const abortController = new view.AbortController();
   const { signal } = abortController;
 
   const theme = bindTheme({
@@ -40,7 +51,7 @@ export function mountApp(doc: Document = document): MountedApp {
     themeButtons: dom.themeButtons,
     store: settings,
   });
-  const sound = createStepSound(settings.get().sound);
+  const sound = createStepSound(settings.get().sound, view);
 
   let toolbar: ToolbarView | null = null;
   let settingsMenu: SettingsMenu | null = null;
@@ -92,8 +103,8 @@ export function mountApp(doc: Document = document): MountedApp {
     },
     onModeChange: (mode) => toolbar?.applyMode(mode),
     onRunStateChange: (state) => toolbar?.syncRunState(state),
-    onProgramChange: saveProgram,
-    onTapeChange: saveTape,
+    onProgramChange: (text) => saveProgram(text, view),
+    onTapeChange: (text) => saveTape(text, view),
     onTu4Converted: (converted) => tu4Dialog.open(converted),
     onStepSound: () => sound.tick(),
   });
@@ -184,7 +195,7 @@ export function mountApp(doc: Document = document): MountedApp {
   });
 
   // Bookmarks landing on `#help` open the in-app help dialog.
-  if (location.hash === '#help') helpDialog.open();
+  if (view.location.hash === '#help') helpDialog.open();
 
   let disposed = false;
   return {

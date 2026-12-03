@@ -1,3 +1,5 @@
+import type { BrowserWindow } from './dom';
+
 /** Idle delay after the last step tick before suspending the `AudioContext`. */
 export const AUDIO_IDLE_SUSPEND_MS = 2500;
 
@@ -19,21 +21,21 @@ export interface StepSound {
  * suspended while idle to release native audio buffers, and every failure is
  * swallowed: sound is a nice-to-have, never a reason for the machine to stop.
  */
-export function createStepSound(initialEnabled: boolean): StepSound {
+export function createStepSound(initialEnabled: boolean, view: BrowserWindow = window): StepSound {
   let context: AudioContext | null = null;
   let enabled = initialEnabled;
-  let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  let idleTimer: number | null = null;
 
   const clearIdleTimer = (): void => {
     if (idleTimer !== null) {
-      clearTimeout(idleTimer);
+      view.clearTimeout(idleTimer);
       idleTimer = null;
     }
   };
 
   const scheduleIdleSuspend = (): void => {
     clearIdleTimer();
-    idleTimer = setTimeout(() => {
+    idleTimer = view.setTimeout(() => {
       idleTimer = null;
       if (context?.state === 'running') {
         void context.suspend().catch(() => undefined);
@@ -52,7 +54,7 @@ export function createStepSound(initialEnabled: boolean): StepSound {
   const ensureContext = (): AudioContext | null => {
     if (context !== null) return context;
     try {
-      const Ctor = window.AudioContext;
+      const Ctor = view.AudioContext;
       context = new Ctor();
       return context;
     } catch {

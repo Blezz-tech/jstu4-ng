@@ -6,6 +6,7 @@ import type { I18n } from '../i18n';
 import { createAutoRunner, type StepDirection } from './auto-runner';
 import { copyTextToClipboard } from './clipboard';
 import { createCommandTracker } from './command-tracker';
+import { windowFor } from './dom';
 import {
   displayCompileError,
   displayRunFinish,
@@ -113,6 +114,8 @@ export interface AppController {
  */
 export function createAppController(options: ControllerOptions): AppController {
   const { i18n, elements: el } = options;
+  const doc = el.controls.ownerDocument;
+  const view = windowFor(doc);
   const ownsNotifications = options.notifications === undefined;
   const notifications = options.notifications ?? createNotificationLog({ element: el.log, i18n });
   const statsView = createStatsView(el.stats, i18n);
@@ -134,7 +137,7 @@ export function createAppController(options: ControllerOptions): AppController {
   const setMode = (nextMode: UIMode): void => {
     mode = nextMode;
     el.controls.dataset.mode = nextMode;
-    document.body.dataset.mode = nextMode;
+    doc.body.dataset.mode = nextMode;
     options.onModeChange(nextMode);
   };
 
@@ -244,6 +247,7 @@ export function createAppController(options: ControllerOptions): AppController {
   };
 
   const autoRunner = createAutoRunner({
+    view,
     getSpeed: () => speedCtrl.current,
     getOpsCount: () => run?.stepsCount ?? 0,
     step: (dir, sound, render) =>

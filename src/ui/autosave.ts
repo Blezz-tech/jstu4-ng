@@ -1,3 +1,4 @@
+import type { BrowserWindow } from './dom';
 import type { ProgramSnapshot, SnapshotStore } from './history';
 
 /** Periodic autosave interval while the user is actively editing (5 minutes). */
@@ -34,6 +35,8 @@ export function isDraftDirty(
 
 export interface AutosaveTrackerOptions {
   readonly store: SnapshotStore;
+  /** Browsing context used for the idle autosave timer. */
+  readonly view?: BrowserWindow;
   readonly readState: () => DraftState;
   readonly onAutosave?: (snapshot: ProgramSnapshot) => void;
   readonly onDirtyChange?: (dirty: boolean) => void;
@@ -69,6 +72,7 @@ export function createAutosaveTracker({
   readState,
   onAutosave,
   onDirtyChange,
+  view = window,
 }: AutosaveTrackerOptions): AutosaveTracker {
   let baseline: DraftState = { program: '', tape: '' };
   let dirty = false;
@@ -76,7 +80,7 @@ export function createAutosaveTracker({
 
   const clearTimer = (): void => {
     if (timerId !== null) {
-      window.clearTimeout(timerId);
+      view.clearTimeout(timerId);
       timerId = null;
     }
   };
@@ -112,7 +116,7 @@ export function createAutosaveTracker({
       if (isDraftDirty({ program, tape }, baseline, store.list()[0])) {
         setDirty(true);
         if (timerId === null) {
-          timerId = window.setTimeout(() => {
+          timerId = view.setTimeout(() => {
             timerId = null;
             flush();
           }, AUTOSAVE_INTERVAL_MS);

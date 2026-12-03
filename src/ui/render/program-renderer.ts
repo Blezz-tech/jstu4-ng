@@ -1,4 +1,4 @@
-import { el } from '../dom';
+import { elIn } from '../dom';
 import { buildProgramFragment, renderProgramWithError, type ProgramListing } from './listing';
 import {
   appendParseErrorSlice,
@@ -70,6 +70,10 @@ export class ProgramRenderer {
   private geometryMeasured = false;
   private lastScrollTop = 0;
 
+  private get doc(): Document {
+    return this.host !== null ? this.host.ownerDocument : document;
+  }
+
   get isVirtualized(): boolean {
     return this.virtualized;
   }
@@ -119,7 +123,7 @@ export class ProgramRenderer {
       return;
     }
 
-    host.replaceChildren(renderProgramWithError(text, offset));
+    host.replaceChildren(renderProgramWithError(text, offset, host.ownerDocument));
   }
 
   setCurrent(index: number | null, scroll = true): void {
@@ -253,7 +257,7 @@ export class ProgramRenderer {
 
   private mountDirect(host: HTMLElement, listing: ProgramListing): void {
     const nodes: HTMLSpanElement[] = [];
-    const fragment = buildProgramFragment(listing, this.errorIndices, nodes);
+    const fragment = buildProgramFragment(listing, this.errorIndices, nodes, this.doc);
     this.directNodes = nodes;
     host.replaceChildren(fragment);
   }
@@ -270,10 +274,17 @@ export class ProgramRenderer {
     this.commandLine = indexed.commandLine;
     this.parseErrorLine = indexed.parseErrorLine;
 
-    const wrapper = el('div', { class: 'program-virtual' });
+    const doc = host.ownerDocument;
+    const wrapper = elIn(doc, 'div', { class: 'program-virtual' });
     if (indexed.maxLineChars > 0) wrapper.style.minWidth = `${indexed.maxLineChars}ch`;
-    const topSpacer = el('div', { class: 'program-virtual__spacer', 'aria-hidden': 'true' });
-    const bottomSpacer = el('div', { class: 'program-virtual__spacer', 'aria-hidden': 'true' });
+    const topSpacer = elIn(doc, 'div', {
+      class: 'program-virtual__spacer',
+      'aria-hidden': 'true',
+    });
+    const bottomSpacer = elIn(doc, 'div', {
+      class: 'program-virtual__spacer',
+      'aria-hidden': 'true',
+    });
     wrapper.append(topSpacer, bottomSpacer);
 
     this.wrapper = wrapper;
@@ -427,13 +438,13 @@ export class ProgramRenderer {
   }
 
   private buildLinesFragment(startLine: number, endLine: number): DocumentFragment {
-    const fragment = document.createDocumentFragment();
+    const fragment = this.doc.createDocumentFragment();
     for (let i = startLine; i < endLine; i += 1) fragment.appendChild(this.buildLineElement(i));
     return fragment;
   }
 
   private buildLineElement(lineIdx: number): HTMLDivElement {
-    const div = document.createElement('div');
+    const div = this.doc.createElement('div');
     div.className = 'program-line';
     const line = this.lines[lineIdx];
     if (line === undefined) return div;
@@ -451,9 +462,9 @@ export class ProgramRenderer {
         const cmdStart = Math.max(line.start, range.start);
         const cmdEnd = Math.min(line.end, range.end);
         if (cmdStart > cursor) {
-          div.appendChild(document.createTextNode(this.text.slice(cursor, cmdStart)));
+          div.appendChild(this.doc.createTextNode(this.text.slice(cursor, cmdStart)));
         }
-        const span = document.createElement('span');
+        const span = this.doc.createElement('span');
         let cls = 'cmd';
         if (this.visitedIndices.has(c)) cls += ' visited';
         if (this.currentIndex === c) cls += ' current';
@@ -465,7 +476,7 @@ export class ProgramRenderer {
         cursor = cmdEnd;
       }
       if (cursor < line.end) {
-        div.appendChild(document.createTextNode(this.text.slice(cursor, line.end)));
+        div.appendChild(this.doc.createTextNode(this.text.slice(cursor, line.end)));
       }
     }
 

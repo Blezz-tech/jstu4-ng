@@ -1,4 +1,5 @@
 import type { I18n } from '../i18n';
+import type { BrowserWindow } from './dom';
 
 export {
   AUTOSAVE_INTERVAL_MS,
@@ -199,9 +200,9 @@ export function pruneOldestAutosave(
 
 // ——— storage shell ————————————————————————————————————————————————
 
-function loadRawSnapshots(): ProgramSnapshot[] {
+function loadRawSnapshots(view: BrowserWindow): ProgramSnapshot[] {
   try {
-    const raw = window.localStorage.getItem(SNAPSHOTS_STORAGE_KEY);
+    const raw = view.localStorage.getItem(SNAPSHOTS_STORAGE_KEY);
     if (raw === null) return [];
     return parseSnapshotsList(JSON.parse(raw) as unknown);
   } catch {
@@ -215,13 +216,14 @@ interface PersistResult {
 }
 
 function persistSnapshots(
+  view: BrowserWindow,
   snapshots: readonly ProgramSnapshot[],
   protectedId?: string,
 ): PersistResult {
   let payload: ProgramSnapshot[] = [...snapshots];
   while (true) {
     try {
-      window.localStorage.setItem(SNAPSHOTS_STORAGE_KEY, JSON.stringify(payload));
+      view.localStorage.setItem(SNAPSHOTS_STORAGE_KEY, JSON.stringify(payload));
       return { ok: true, saved: payload };
     } catch {
       const pruned = pruneOldestAutosave(payload, protectedId);
@@ -239,6 +241,8 @@ function nextSnapshotId(now: number): string {
 }
 
 export interface SnapshotStoreOptions {
+  /** Browsing context owning `localStorage` and the cross-tab `storage` event. */
+  readonly view?: BrowserWindow;
   /** Invoked when writing to `localStorage` fails even after pruning old autosaves. */
   readonly onPersistError?: () => void;
 }
@@ -284,9 +288,10 @@ export interface SnapshotStore {
  * storage state before each mutation so concurrent tabs never overwrite each other.
  */
 export function createSnapshotStore(options: SnapshotStoreOptions = {}): SnapshotStore {
+  const view = options.view ?? window;
   const onPersistError = options.onPersistError;
   const listeners = new Set<(source: SnapshotChangeSource) => void>();
-  let snapshots: ProgramSnapshot[] = loadRawSnapshots();
+  let snapshots: ProgramSnapshot[] = loadRawSnapshots(view);
   let persistOk = true;
 
   const notify = (source: SnapshotChangeSource): void => {
@@ -294,11 +299,11 @@ export function createSnapshotStore(options: SnapshotStoreOptions = {}): Snapsho
   };
 
   const syncFromStorage = (): void => {
-    snapshots = loadRawSnapshots();
+    snapshots = loadRawSnapshots(view);
   };
 
   const commit = (next: ProgramSnapshot[], previous: ProgramSnapshot[], protectedId?: string) => {
-    const result = persistSnapshots(next, protectedId);
+    const result = persistSnapshots(view, next, protectedId);
     persistOk = result.ok;
     if (result.ok) {
       snapshots = result.saved;
@@ -329,20 +334,20 @@ export function createSnapshotStore(options: SnapshotStoreOptions = {}): Snapsho
     return snapshot;
   };
 
-  const storageHandler: ((event: StorageEvent) => void) | null =
-    typeof window !== 'undefined'
-      ? (event) => {
-          if (event.storageArea !== null && event.storageArea !== window.localStorage) return;
-          if (event.key === SNAPSHOTS_STORAGE_KEY || event.key === null) {
-            snapshots = loadRawSnapshots();
-            notify('storage');
-          }
-        }
-      : null;
-
-  if (storageHandler !== null && typeof window !== 'undefined') {
-    window.addEventListener('storage', storageHandler);
-  }
+  const storageHandler = (event: StorageEvent): void => {
+    let storage: Storage;
+    try {
+      storage = view.localStorage;
+    } catch {
+      return;
+    }
+    if (event.storageArea !== null && event.storageArea !== storage) return;
+    if (event.key === SNAPSHOTS_STORAGE_KEY || event.key === null) {
+      snapshots = loadRawSnapshots(view);
+      notify('storage');
+    }
+  };
+  view.addEventListener('storage', storageHandler);
 
   return {
     get lastPersistOk(): boolean {
@@ -355,9 +360,7 @@ export function createSnapshotStore(options: SnapshotStoreOptions = {}): Snapsho
       };
     },
     dispose() {
-      if (storageHandler !== null && typeof window !== 'undefined') {
-        window.removeEventListener('storage', storageHandler);
-      }
+      view.removeEventListener('storage', storageHandler);
       listeners.clear();
     },
     list: () => snapshots,

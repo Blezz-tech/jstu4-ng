@@ -1,5 +1,5 @@
 import type { I18n } from '../i18n';
-import { el } from './dom';
+import { elIn, ownerDocumentOf } from './dom';
 
 export interface RunStats {
   commandsCount: number;
@@ -48,14 +48,15 @@ export function createStatsView(container: HTMLElement, i18n: I18n): StatsView {
     ];
 
     if (nodes === null || !container.contains(nodes[0]?.row ?? null)) {
-      const fragment = document.createDocumentFragment();
+      const doc = ownerDocumentOf(container);
+      const fragment = doc.createDocumentFragment();
       const created: StatRowNodes[] = [];
       STAT_LABEL_KEYS.forEach((key, index) => {
-        if (index > 0) fragment.appendChild(document.createTextNode('\n'));
+        if (index > 0) fragment.appendChild(doc.createTextNode('\n'));
         const val = values[index] ?? 0;
-        const label = el('span', { class: 'stat-row__label' }, `${i18n.t(key)}: `);
-        const value = el('strong', { class: 'stat-row__value' }, i18n.formatNumber(val));
-        const row = el('div', { class: 'stat-row' }, label, value);
+        const label = elIn(doc, 'span', { class: 'stat-row__label' }, `${i18n.t(key)}: `);
+        const value = elIn(doc, 'strong', { class: 'stat-row__value' }, i18n.formatNumber(val));
+        const row = elIn(doc, 'div', { class: 'stat-row' }, label, value);
         fragment.appendChild(row);
         created.push({ row, label, value, lastValue: val });
       });

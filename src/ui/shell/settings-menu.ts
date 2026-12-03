@@ -15,7 +15,14 @@ import {
   zeroRatio,
 } from '../speed';
 import type { Theme } from '../storage';
-import { listen, safeReplaceState, setButtonDisabled, type AppDom } from './dom';
+import {
+  listen,
+  safeReplaceState,
+  setButtonDisabled,
+  windowFor,
+  type AppDom,
+  type BrowserWindow,
+} from './dom';
 import type { SettingsStore, ThemeController } from './settings-store';
 
 export interface SettingsMenuOptions {
@@ -58,6 +65,7 @@ const SPEED_BOUND_LIMITS = {
 } as const;
 
 function bindStepperButton(
+  view: BrowserWindow,
   button: HTMLButtonElement,
   onStep: () => void,
   signal: AbortSignal,
@@ -67,8 +75,8 @@ function bindStepperButton(
   let didRepeat = false;
 
   const stop = (): void => {
-    if (delayId !== null) window.clearTimeout(delayId);
-    if (repeatId !== null) window.clearInterval(repeatId);
+    if (delayId !== null) view.clearTimeout(delayId);
+    if (repeatId !== null) view.clearInterval(repeatId);
     delayId = repeatId = null;
   };
 
@@ -81,12 +89,12 @@ function bindStepperButton(
       if (event.button !== 0 || button.disabled) return;
       didRepeat = false;
       stop();
-      delayId = window.setTimeout(() => {
+      delayId = view.setTimeout(() => {
         delayId = null;
         if (button.disabled) return;
         didRepeat = true;
         onStep();
-        repeatId = window.setInterval(() => {
+        repeatId = view.setInterval(() => {
           if (button.disabled) stop();
           else onStep();
         }, 65);
@@ -130,6 +138,7 @@ export function bindSettingsMenu({
   isConfirmDeleteEnabled,
   signal,
 }: SettingsMenuOptions): SettingsMenu {
+  const view = windowFor(doc);
   const isOpen = (): boolean => !dom.settingsMenu.hidden;
 
   const boundNodes = (kind: SpeedBoundKind) =>
@@ -234,7 +243,11 @@ export function bindSettingsMenu({
     doc,
     'pointerdown',
     (event) => {
-      if (isOpen() && event.target instanceof Node && !dom.settingsAnchor.contains(event.target)) {
+      if (
+        isOpen() &&
+        event.target instanceof view.Node &&
+        !dom.settingsAnchor.contains(event.target)
+      ) {
         close(false);
       }
     },
@@ -247,10 +260,10 @@ export function bindSettingsMenu({
     () => {
       const next = i18n.toggleLocale();
       settings.update({ lang: next });
-      const url = new URL(location.href);
+      const url = new URL(view.location.href);
       if (url.searchParams.has('lang')) {
         url.searchParams.set('lang', next);
-        safeReplaceState(url.pathname + url.search + url.hash);
+        safeReplaceState(view, url.pathname + url.search + url.hash);
       }
     },
     signal,
@@ -293,8 +306,8 @@ export function bindSettingsMenu({
     listen(input, 'input', () => applySpeedBound(kind, input.value, false), signal);
     listen(input, 'change', () => applySpeedBound(kind, input.value, true), signal);
     listen(input, 'blur', () => applySpeedBound(kind, input.value, true), signal);
-    bindStepperButton(dec, () => stepSpeedBound(kind, -1), signal);
-    bindStepperButton(inc, () => stepSpeedBound(kind, 1), signal);
+    bindStepperButton(view, dec, () => stepSpeedBound(kind, -1), signal);
+    bindStepperButton(view, inc, () => stepSpeedBound(kind, 1), signal);
   }
 
   return {

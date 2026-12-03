@@ -1,6 +1,6 @@
 import type { HelpContent, I18n } from '../../i18n';
 import { copyTextToClipboard } from '../clipboard';
-import { el } from '../dom';
+import { elIn, windowFor } from '../dom';
 import { listen, safeReplaceState, type AppDom } from './dom';
 
 interface ModalDialogController {
@@ -94,22 +94,23 @@ function createModalDialog(
   };
 }
 
-function buildHelpContentFragment(content: HelpContent): DocumentFragment {
-  const fragment = document.createDocumentFragment();
+function buildHelpContentFragment(doc: Document, content: HelpContent): DocumentFragment {
+  const fragment = doc.createDocumentFragment();
   for (const section of content.sections) {
-    fragment.append(el('h3', {}, section.title));
+    fragment.append(elIn(doc, 'h3', {}, section.title));
     for (const block of section.blocks) {
       switch (block.kind) {
         case 'p':
-          fragment.append(el('p', {}, block.text));
+          fragment.append(elIn(doc, 'p', {}, block.text));
           break;
         case 'rich': {
-          const p = el('p');
+          const p = elIn(doc, 'p');
           for (const part of block.parts) {
             p.append(
               typeof part === 'string'
-                ? document.createTextNode(part)
-                : el(
+                ? doc.createTextNode(part)
+                : elIn(
+                    doc,
                     'a',
                     { href: part.href, target: '_blank', rel: 'noopener noreferrer' },
                     part.label,
@@ -120,13 +121,13 @@ function buildHelpContentFragment(content: HelpContent): DocumentFragment {
           break;
         }
         case 'list': {
-          const list = el('ul');
-          for (const item of block.items) list.append(el('li', {}, item));
+          const list = elIn(doc, 'ul');
+          for (const item of block.items) list.append(elIn(doc, 'li', {}, item));
           fragment.append(list);
           break;
         }
         case 'code':
-          fragment.append(el('pre', { class: 'help__code' }, block.lines.join('\n')));
+          fragment.append(elIn(doc, 'pre', { class: 'help__code' }, block.lines.join('\n')));
           break;
       }
     }
@@ -149,11 +150,13 @@ export interface HelpDialog {
 }
 
 export function createHelpDialog({ dom, onBeforeOpen, signal }: HelpDialogOptions): HelpDialog {
+  const doc = dom.helpDialog.ownerDocument;
+  const view = windowFor(doc);
   let content: HelpContent | null = null;
   let renderedContent: HelpContent | null = null;
 
   const mountContent = (next: HelpContent): void => {
-    dom.helpBody.replaceChildren(buildHelpContentFragment(next));
+    dom.helpBody.replaceChildren(buildHelpContentFragment(doc, next));
     renderedContent = next;
   };
 
@@ -161,8 +164,8 @@ export function createHelpDialog({ dom, onBeforeOpen, signal }: HelpDialogOption
     // Release help body DOM nodes while the dialog is closed.
     dom.helpBody.replaceChildren();
     renderedContent = null;
-    if (location.hash === '#help') {
-      safeReplaceState(location.pathname + location.search);
+    if (view.location.hash === '#help') {
+      safeReplaceState(view, view.location.pathname + view.location.search);
     }
   });
 
@@ -205,11 +208,12 @@ export interface Tu4Dialog {
 }
 
 export function createTu4Dialog({ dom, i18n, onBeforeOpen, signal }: Tu4DialogOptions): Tu4Dialog {
+  const view = windowFor(dom.tu4Dialog.ownerDocument);
   let statusTimer: number | null = null;
 
   const clearStatus = (): void => {
     if (statusTimer !== null) {
-      window.clearTimeout(statusTimer);
+      view.clearTimeout(statusTimer);
       statusTimer = null;
     }
     dom.tu4Status.textContent = '';
@@ -221,7 +225,7 @@ export function createTu4Dialog({ dom, i18n, onBeforeOpen, signal }: Tu4DialogOp
 
     clearStatus();
     dom.tu4Status.textContent = i18n.t('tu4Dialog.copied');
-    statusTimer = window.setTimeout(() => {
+    statusTimer = view.setTimeout(() => {
       statusTimer = null;
       dom.tu4Status.textContent = '';
     }, 2500);

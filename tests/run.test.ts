@@ -324,6 +324,16 @@ describe('MachineRun', () => {
     expect(run.stepBack()).toBeNull();
   });
 
+  it('keeps the undo buffer bounded when maxHistory is non-finite', () => {
+    const program = compile('0, ,>,0');
+    for (const maxHistory of [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN]) {
+      const run = new MachineRun(program, '', { maxHistory });
+      expect(run.historyLimit).toBe(DEFAULT_MAX_HISTORY);
+      expectOk(run.step());
+      expect(run.historyLength).toBe(1);
+    }
+  });
+
   it('exposes zero-copy tapeCells and tracks dirty indices across write, stepBack, overflow, and reset', () => {
     const program = compile(
       [
